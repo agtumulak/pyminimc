@@ -205,13 +205,14 @@ SVDType = TypedDict(
     {"U": pd.DataFrame, "S": pd.DataFrame, "V": pd.DataFrame},
     total=False,
 )
-TNSLType = TypedDict("tnsl", {"beta": SVDType, "alpha": SVDType}, total=False)
+TNSLType = TypedDict("tnsl", {"scatter_xs": SVDType, "beta": SVDType, "alpha": SVDType}, total=False)
 
 
 def run_minimc_tnsl(
     minimc_path: str,
     input_filepath: str,
     tnsl: TNSLType,
+    histories: int | None = None
 ):
     """
     Run a minimc problem with custom thermal scattering data and return output
@@ -227,6 +228,9 @@ def run_minimc_tnsl(
         dict containing thermal neutron scattering law data
     """
     tree = ET.parse(input_filepath)
+    if histories is not None:
+        histories_node = tree.find("general/histories")
+        histories_node.text = str(histories)
     tnsl_node_path = "nuclides/continuous/nuclide/neutron/scatter/tnsl"
     if (tnsl_node := tree.find(tnsl_node_path)) is None:
         raise RuntimeError(f"node not found: {tnsl_node_path}")

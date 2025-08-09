@@ -234,6 +234,9 @@ def inspect_visually(
 def plot_sensitivities(
     mean: np.ndarray,
     stddev: np.ndarray,
+    scatter_xs_S_shape: tuple[int, int],
+    scatter_xs_E_shape: tuple[int, int],
+    scatter_xs_T_shape: tuple[int, int],
     beta_S_shape: tuple[int, int],
     beta_CDF_shape: tuple[int, int],
     beta_E_T_shape: tuple[int, int],

@@ -4,7 +4,10 @@ Classes for representing estimator results
 import numpy as np
 from scipy.integrate import quadrature
 from matplotlib import pyplot as plt
+import numpy as np
 from collections import OrderedDict
+from ipdb import set_trace as st
+from ipdb import iex
 
 
 class MarginalizedNonmultiplyingBinnedLeakageEstimator:
@@ -12,10 +15,18 @@ class MarginalizedNonmultiplyingBinnedLeakageEstimator:
     Like NonmultiplyingBinnedLeakageEstimator, but there is only one axis.
     """
 
-    def __init__(self, N: int, counts: np.ndarray, boundaries: np.ndarray):
+    def __init__(
+        self,
+        N: int,
+        counts: np.ndarray,
+        boundaries: np.ndarray,
+        normalize: bool = False,
+    ):
         self._N = N
         self._counts = counts
         self._boundaries = boundaries
+        if normalize:
+            self._counts = self._counts / self._counts.sum()
 
     def as_midpoint_density_pairs(
         self,
@@ -37,21 +48,19 @@ class MarginalizedNonmultiplyingBinnedLeakageEstimator:
         y_lower = np.subtract(y_vals, y_err * 3)
         y_upper = np.add(y_vals, y_err * 3)
         plt.plot(x_vals, y_vals, **kwargs)
-        plt.fill_between(x_vals, y_lower, y_upper, linewidth=0, alpha=0.2, color='k')
+        plt.fill_between(
+            x_vals, y_lower, y_upper, linewidth=0, alpha=0.2, color="k"
+        )
 
     def l2_error(self, other):
-        # bind to shorter names
-        _, self_densities, _ = self.as_midpoint_density_pairs()
-        _, other_densities, _ = other.as_midpoint_density_pairs()
+        # require boundaries are same
+        assert (np.isclose(self._boundaries, other._boundaries).all())
+        return np.linalg.norm(self._counts - other._counts)
 
-        def func(x):
-            # TODO: Figure out if x ever includes boundaries
-            return np.square(
-                self_densities[np.searchsorted(self._boundaries, x) - 1]
-                - other_densities[np.searchsorted(other._boundaries, x) - 1]
-            )
-
-        return quadrature(func, self._boundaries[0], self._boundaries[-1])
+    def linf_error(self, other):
+        # require boundaries are same
+        assert (np.isclose(self._boundaries, other._boundaries).all())
+        return np.linalg.norm(self._counts - other._counts, ord=np.inf)
 
 
 class NonmultiplyingBinnedLeakageEstimator:
@@ -96,7 +105,7 @@ class NonmultiplyingBinnedLeakageEstimator:
             == counts.size
         )
 
-    def marginalize(self, unmarginalized_name: str):
+    def marginalize(self, unmarginalized_name: str, normalize: bool = False):
         # assert axis exists
         assert unmarginalized_name in self._boundaries, (
             f"Axis name '{unmarginalized_name}' "
@@ -117,6 +126,7 @@ class NonmultiplyingBinnedLeakageEstimator:
             self._N,
             np.sum(self._counts.reshape(shape), axis=sum_axes),
             self._boundaries[unmarginalized_name],
+            normalize=normalize,
         )
 
 
@@ -169,8 +179,8 @@ class MCNP(NonmultiplyingBinnedLeakageEstimator):
             ),
         )
 
-    def plot(self, dependent_name: str):
-        super().marginalize(dependent_name).plot(label="mcnp")
+    def plot(self, dependent_name: str, normalize: bool = False, **kwargs):
+        super().marginalize(dependent_name, normalize=normalize).plot(**kwargs)
 
 
 class MiniMC(NonmultiplyingBinnedLeakageEstimator):
@@ -226,5 +236,5 @@ class MiniMC(NonmultiplyingBinnedLeakageEstimator):
             ),
         )
 
-    def plot(self, dependent_name: str):
-        super().marginalize(dependent_name).plot(label="minimc")
+    def plot(self, dependent_name: str, normalize: bool = False, **kwargs):
+        super().marginalize(dependent_name, normalize=normalize).plot(**kwargs)
